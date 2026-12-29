@@ -1,0 +1,77 @@
+// Smoke-test the built widget in a fresh browser context. Every request is intercepted.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+if (!process.env.TEST_MODULES) throw Error('Set TEST_MODULES to the installed profile node_modules directory')
+const modules = resolve(process.env.TEST_MODULES)
+const assets = join(modules, 'dsh-whale-widget/assets')
+const widget = readFileSync(join(assets, 'whale-widget.js'), 'utf8')
+const { chromium } = await import(pathToFileURL(join(modules, 'playwright-core/index.mjs')))
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  headless: true,
+})
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1060, height: 830 } })
+  page.setDefaultTimeout(10000)
+  const errors = [], calls = []
+  page.on('pageerror', e => errors.push(String(e)))
+  let quota = { status: 'setup', windows: [], wallet: null }
+  await page.route('**/*', async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/') return route.fulfill({
+      contentType: 'text/html',
+      body: '<meta charset="utf-8"><body><div id="root"><textarea></textarea></div><script src="/dsh-whale/widget.js"></script></body>',
+    })
+    if (path.endsWith('widget.js')) return route.fulfill({ contentType: 'application/javascript', body: widget })
+    if (path.endsWith('.png')) return route.fulfill({ path: join(assets, 'DSniang1.png'), contentType: 'image/png' })
+    if (path.endsWith('open-design.json')) {
+      assert.equal(request.method(), 'POST')
+      calls.push(request.postDataJSON().action)
+      quota = {
+        status: 'ready', wallet: calls.length === 1 ? '$12.34' : '$0.00',
+        windows: [
+          { key: 'rolling', label: '5 小时', usedPct: 30.5, resetAt: Date.now() + 2000000 },
+          { key: 'weekly', label: '每周', usedPct: 92, resetAt: Date.now() + 300000000 },
+        ],
+      }
+      return route.fulfill({ json: quota })
+    }
+    if (path.endsWith('api-models.json')) return route.fulfill({ json: {
+      ok: true, openDesign: quota, models: [
+        { id: 'deepseek', builtin: true, name: 'DeepSeek', balance: 13, currency: 'CNY', todayUsage: 0.2 },
+        { id: 'test', openDesign: true, name: 'open-design', plan: { windows: quota.windows, ok: true },
+          balance: 12.34, todayUsageCurrency: 'CNY', currency: 'USD', todayUsage: 0.3 },
+      ],
+    } })
+    if (path.endsWith('usage-settings.json')) return route.fulfill({ json: { ok: true, settings: { models: {} } } })
+    return route.fulfill({ json: { ok: false } })
+  })
+
+  await page.goto('http://localhost/')
+  await page.locator('.dshwv-menu-btn').first().dispatchEvent('click')
+  await page.getByTitle('查看今日/近7天/全部消费记录').click()
+  const card = page.locator('.dshwv-usage-sub .dshwv-od-card')
+  await card.getByText('一键获取额度凭据').click()
+  await card.getByText('$12.34').waitFor()
+  assert.match(await card.innerText(), /5 小时剩余 69.5%/)
+  assert.match(await card.innerText(), /每周剩余 8%/)
+  assert.equal(await card.getByText(/重置/).count(), 2)
+  assert.equal(await card.count(), 1)
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await card.getByText('设置', { exact: true }).click()
+  const modal = page.locator('.dshwv-usage-card').filter({ has: page.locator('.dshwv-od-card') })
+  await modal.getByText('重新授权').waitFor()
+  await modal.getByText('关闭', { exact: true }).click()
+  await page.locator('.dshwv-usage-sub').getByText('刷新', { exact: true }).click()
+  await card.getByText('$0.00').waitFor()
+  assert.deepEqual(calls, ['login', 'refresh'])
+  assert.deepEqual(errors, [])
+  console.log('PASS: menu, login, windows, layout, settings, refresh and zero balance')
+} finally {
+  await browser.close()
+}
