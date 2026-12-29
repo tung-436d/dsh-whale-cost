@@ -25,7 +25,7 @@ if (!$SourceArchive) {
 & $node (Join-Path $PSScriptRoot 'build.mjs') $SourceArchive
 if ($LASTEXITCODE -ne 0) { throw 'Build failed. Profile unchanged.' }
 
-$archive = Join-Path $dist 'dsh-whale-widget-0.4.3-cost.2.tgz'
+$archive = Join-Path $dist 'dsh-whale-widget-0.4.3-cost.3.tgz'
 $tag = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.Substring(0,12).ToLowerInvariant()
 $local = Join-Path $desktop 'whale-cost'
 $backup = Join-Path $local ('backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -35,7 +35,7 @@ foreach ($file in 'package.json','pnpm-lock.yaml','pnpm-workspace.yaml') {
     if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $backup }
 }
 Write-Host "Profile backup: $backup"
-$dest = Join-Path $local "dsh-whale-widget-0.4.3-cost.2-$tag.tgz"
+$dest = Join-Path $local "dsh-whale-widget-0.4.3-cost.3-$tag.tgz"
 Copy-Item -LiteralPath $archive -Destination $dest
 $arguments = @('plugin','--profile','desktop','add','--save-exact','--ignore-scripts','dsh-cost-meter@1.9.140',('file:' + ($dest.Replace('\','/'))))
 if ($Offline) { $arguments += '--offline' }
@@ -47,6 +47,6 @@ foreach ($name in 'dsh-cost-meter','dsh-whale-widget') {
     $actual = Get-Content -LiteralPath (Join-Path $desktop "node_modules\$name\package.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     Write-Host "$name $($actual.version)"
     if (($name -eq 'dsh-cost-meter' -and $actual.version -ne '1.9.140') -or
-        ($name -eq 'dsh-whale-widget' -and $actual.version -ne '0.4.3-cost.2')) { throw 'Unexpected plugin version.' }
+        ($name -eq 'dsh-whale-widget' -and $actual.version -ne '0.4.3-cost.3')) { throw 'Unexpected plugin version.' }
 }
 Write-Host 'Reload the DSH host or quit and reopen DeepSeek Harness when all tasks have finished.'

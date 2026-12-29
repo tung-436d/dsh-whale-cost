@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
-const version = '0.4.3-cost.2'
+const version = '0.4.3-cost.3'
 const url = 'https://registry.npmjs.org/dsh-whale-widget/-/dsh-whale-widget-0.4.3.tgz'
 const expected = 'RHuOCgzPvH8kVSStN66j/X7ZfSWyarjVolTeDXPAZyyoZu2CahSTKoIY/CEN5f67Xe094TmGuaSs543tolOzyQ=='
 const out = resolve(here, 'dist')
@@ -70,7 +70,7 @@ function client(src) {
   const panel = readFileSync(join(here, 'panel.js'), 'utf8').replaceAll('\r\n', '\n')
   src = change(src, 'var apiModels = []', panel + '\nvar apiModels = []')
   // Change only the first factory item. The widget still loads saved sequences afterwards.
-  src = change(src, 'function bubbleParseDefaultItems() {', `BUBBLE_DEFAULT_ITEMS[0] = odFirstBubble()
+  src = change(src, 'function bubbleParseDefaultItems() {', `BUBBLE_DEFAULT_ITEMS[0] = odFirstBubble(BUBBLE_DEFAULT_ITEMS[0])
 
 function bubbleParseDefaultItems() {`)
   src = change(src, '    tx.textContent = String(rowContent.txt)', `    tx.textContent = String(rowContent.txt)

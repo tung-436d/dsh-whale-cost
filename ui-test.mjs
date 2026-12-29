@@ -16,6 +16,8 @@ const browser = await chromium.launch({
 
 try {
   const page = await browser.newPage({ viewport: { width: 1060, height: 830 } })
+  // A weekday afternoon in Beijing. The native widget falls back to its local tariff schedule.
+  await page.clock.install({ time: new Date('2026-12-29T17:14:50+08:00') })
   page.setDefaultTimeout(10000)
   const errors = [], calls = []
   page.on('pageerror', e => errors.push(String(e)))
@@ -84,21 +86,34 @@ try {
   await showBubble()
   const rows = bubble.locator(':scope > .dshwv-trow')
   await bubble.getByText('69.5%', { exact: true }).waitFor()
-  assert.deepEqual(await rows.allTextContents(), ['5 小时剩余额度69.5%', '每周剩余额度8%', '独立钱包余额$0.00'])
+  const heading = '额度来源：你的 OpenDesign 套餐'
+  const first = await rows.allTextContents()
+  assert.equal(first.length, 5)
+  assert.deepEqual(first.slice(0, 4), [heading, '5 小时剩余额度69.5%', '每周剩余额度8%', '独立钱包余额$0.00'])
+  assert.match(first[4], /^峰00:\d\d:\d\d$/)
+  await page.waitForFunction(old => document.querySelector('.dshwv-pop-open .dshwv-trowline')?.textContent !== old, first[4])
+  assert.match(await rows.last().textContent(), /^峰00:\d\d:\d\d$/)
+  assert.ok((await rows.last().textContent()) < first[4])
   assert.ok(await rows.evaluateAll(items => items.every(r => r.scrollWidth <= r.clientWidth + 1)))
   if (process.env.BUBBLE_PREVIEW) {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.dshwv-pop-open .dshwv-text')).opacity === '1')
     await page.locator('.dshwv-root').first().screenshot({ path: process.env.BUBBLE_PREVIEW, animations: 'disabled' })
   }
   quota = { status: 'ready', windows: [{ key: 'weekly', usedPct: 0 }], wallet: '$1.0000' }
+  await page.clock.setSystemTime(new Date('2026-12-29T18:02:00+08:00'))
   await showBubble()
   await bubble.getByText('100%', { exact: true }).waitFor()
-  assert.deepEqual(await rows.allTextContents(), ['5 小时剩余额度—', '每周剩余额度100%', '独立钱包余额$1.00'])
+  const offPeak = await rows.allTextContents()
+  assert.deepEqual(offPeak.slice(0, 4), [heading, '5 小时剩余额度—', '每周剩余额度100%', '独立钱包余额$1.00'])
+  assert.match(offPeak[4], /^谷\d\d:\d\d:\d\d$/)
+  quota = { status: 'noPlan', windows: [], wallet: '$1.0000' }
+  await showBubble()
+  await bubble.getByText('OpenDesign（无订阅）', { exact: true }).waitFor()
   saved = { v: 1, items: [{ kind: 'custom', modules: [{ type: 'text', text: 'My bubble' }] }], lib: [] }
   await showBubble()
   await bubble.getByText('My bubble', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('PASS: menu, login, quota, settings, refresh, first bubble, missing data, zero wallet and saved bubbles')
+  console.log('PASS: menu, login, quota, settings, refresh, source, live countdown, peak, off-peak, no subscription, missing data, zero wallet and saved bubbles')
 } finally {
   await browser.close()
 }

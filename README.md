@@ -1,10 +1,10 @@
 # 小鲸鱼记账 × OpenDesign
 
-点击 DeepSeek Harness 桌面版右下角的鲸鱼娘，默认第一个气泡显示 **5 小时剩余额度、每周剩余额度、独立钱包余额**。余额和额度来自 OpenDesign。打开 **鲸鱼娘菜单 → 小鲸鱼记账** 还可以查看各自的本地重置时间。点 **刷新** 会同时更新额度和原有模型列表。
+点击 DeepSeek Harness 桌面版右下角的鲸鱼娘，第一个气泡以「额度来源：你的 OpenDesign 套餐」为标题，显示 **5 小时剩余额度、每周剩余额度、独立钱包余额**。底部沿用小鲸鱼原有的 **峰 / 谷标记和逐秒倒计时**，显示 DeepSeek 计价时段。OpenDesign 额度的重置时间可在 **鲸鱼娘菜单 → 小鲸鱼记账** 查看。点 **刷新** 会同时更新额度和原有模型列表。
 
-默认气泡保留后续点击的随机内容和任务提醒。已经保存的自定义气泡优先使用原有设置。自定义时可以在文本模块末尾放入 `{od_5h_left}`、`{od_week_left}` 或 `{od_wallet}`，每行使用一个。低于 10% 的剩余额度显示红色，缺失的读数显示「—」。美元金额保留到分，如果存在更小的非零尾数，也会保留。
+默认气泡保留后续点击的随机内容和任务提醒。已经保存的自定义气泡优先使用原有设置。自定义时可以在文本模块末尾放入 `{od_source}`、`{od_5h_left}`、`{od_week_left}` 或 `{od_wallet}`，每行使用一个。费用插件只提供额度来源，未提供套餐档位。当接口明确告知没有生效的订阅时，标题会显示「OpenDesign（无订阅）」。低于 10% 的剩余额度显示红色，缺失的读数显示「—」。美元金额保留到分，如果存在更小的非零尾数，也会保留。
 
-这个目录可以单独使用。它基于 [dsh-whale-widget 0.4.3](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) 构建本地版 `0.4.3-cost.2`，通过 [dsh-cost-meter 1.9.140](https://github.com/Han-1413141/dsh-cost-meter/tree/v1.9.140) 的宿主服务查询当前选中的 OpenDesign 账号。不会修改推理路由或把套餐用量当成钱包消费。
+这个目录可以单独使用。它基于 [dsh-whale-widget 0.4.3](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) 构建本地版 `0.4.3-cost.3`，通过 [dsh-cost-meter 1.9.140](https://github.com/Han-1413141/dsh-cost-meter/tree/v1.9.140) 的宿主服务查询当前选中的 OpenDesign 账号。不会修改推理路由或把套餐用量当成钱包消费。
 
 ## Windows 桌面版安装
 

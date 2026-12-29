@@ -18,15 +18,23 @@ function odWallet(data) {
 }
 
 // Native text modules remain editable, and saved sequences need no account or model ID.
-function odFirstBubble() {
+function odFirstBubble(original) {
   const lines = ['5 小时剩余额度 {od_5h_left}', '每周剩余额度 {od_week_left}', '独立钱包余额 {od_wallet}']
-  return { kind: 'custom', modules: lines.map(text => ({
-    type: 'text', text, size: 2, bold: true, color: '#475c94',
-  })) }
+  return { ...original, modules: [
+    { type: 'text', text: '额度来源：{od_source}', size: 1, bold: true, color: '#233870' },
+    ...lines.map(text => ({ type: 'text', text, size: 2, bold: true, color: '#475c94' })),
+    // Reuse the paired native badge and countdown, including the tariff schedule and holiday rules.
+    ...original.modules.filter(m => m.type === 'peak'),
+  ] }
 }
 
 function odBubbleValue(node) {
   const key = node.dataset.dshwvOdValue
+  if (key === 'od_source') {
+    node.textContent = odSummary?.status === 'noPlan' ? 'OpenDesign（无订阅）'
+      : odSummary?.windows.length ? '你的 OpenDesign 套餐' : 'OpenDesign'
+    return
+  }
   const wallet = key === 'od_wallet'
   const win = odSummary?.windows.find(w => w.key === (key === 'od_5h_left' ? 'rolling' : 'weekly'))
   let text = odSummary ? '—' : '…'
@@ -43,18 +51,25 @@ function odBubbleValue(node) {
   node.textContent = text
   node.style.color = wallet ? '#24376f' : win?.usedPct > 90 ? '#b44038'
     : key === 'od_5h_left' ? '#405bbb' : '#187c72'
-  node.style.fontSize = (text.length > 6 ? Math.max(0.78, 7.8 / text.length) : 1.32) + 'em'
+  node.style.fontSize = (text.length > 6 ? Math.max(0.78, 7.8 / text.length) : 1.23) + 'em'
 }
 
 function odBubbleRow(node, text) {
-  const match = /^(.*?)\s*\{(od_5h_left|od_week_left|od_wallet)\}$/.exec(text)
+  const match = /^(.*?)\s*\{(od_source|od_5h_left|od_week_left|od_wallet)\}$/.exec(text)
   if (!match) return
   node.textContent = ''
+  if (match[2] === 'od_source') {
+    const heading = odElement(node, 'span', match[1], { fontSize: '0.8em', whiteSpace: 'nowrap' })
+    const source = odElement(heading, 'strong', '', { fontWeight: '800' })
+    source.dataset.dshwvOdValue = 'od_source'
+    odBubbleValue(source)
+    return
+  }
   Object.assign(node.style, { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
-    width: 'calc(var(--dshw-u) * 515)', maxWidth: '100%', lineHeight: '1.45', gap: '0.2em' })
+    width: 'calc(var(--dshw-u) * 515)', maxWidth: '100%', lineHeight: '1.25', gap: '0.2em' })
   odElement(node, 'span', match[1], { whiteSpace: 'nowrap' })
   const value = odElement(node, 'strong', '', { fontVariantNumeric: 'tabular-nums',
-    fontWeight: '800', lineHeight: '1.25', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
+    fontWeight: '800', lineHeight: '1.1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
   value.dataset.dshwvOdValue = match[2]
   odBubbleValue(value)
 }
