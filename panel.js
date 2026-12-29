@@ -17,6 +17,48 @@ function odWallet(data) {
   return data.wallet + (data.fallback ? '（预检）' : '')
 }
 
+// Native text modules remain editable, and saved sequences need no account or model ID.
+function odFirstBubble() {
+  const lines = ['5 小时剩余额度 {od_5h_left}', '每周剩余额度 {od_week_left}', '独立钱包余额 {od_wallet}']
+  return { kind: 'custom', modules: lines.map(text => ({
+    type: 'text', text, size: 2, bold: true, color: '#475c94',
+  })) }
+}
+
+function odBubbleValue(node) {
+  const key = node.dataset.dshwvOdValue
+  const wallet = key === 'od_wallet'
+  const win = odSummary?.windows.find(w => w.key === (key === 'od_5h_left' ? 'rolling' : 'weekly'))
+  let text = odSummary ? '—' : '…'
+  if (wallet && odSummary?.wallet != null) {
+    // Keep sub-cent precision. Only remove redundant trailing zeros beyond cents.
+    text = odSummary.wallet.replace(/(\.\d{2,}?)0+$/, '$1')
+    node.title = odWallet(odSummary)
+  } else if (!wallet && win) {
+    text = apiPlanPctText(100 - win.usedPct)
+    node.title = odReset(win.resetAt)
+  } else {
+    node.title = odLabels[odSummary?.status] || '在小鲸鱼记账中刷新额度'
+  }
+  node.textContent = text
+  node.style.color = wallet ? '#24376f' : win?.usedPct > 90 ? '#b44038'
+    : key === 'od_5h_left' ? '#405bbb' : '#187c72'
+  node.style.fontSize = (text.length > 6 ? Math.max(0.78, 7.8 / text.length) : 1.32) + 'em'
+}
+
+function odBubbleRow(node, text) {
+  const match = /^(.*?)\s*\{(od_5h_left|od_week_left|od_wallet)\}$/.exec(text)
+  if (!match) return
+  node.textContent = ''
+  Object.assign(node.style, { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+    width: 'calc(var(--dshw-u) * 515)', maxWidth: '100%', lineHeight: '1.45', gap: '0.2em' })
+  odElement(node, 'span', match[1], { whiteSpace: 'nowrap' })
+  const value = odElement(node, 'strong', '', { fontVariantNumeric: 'tabular-nums',
+    fontWeight: '800', lineHeight: '1.25', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
+  value.dataset.dshwvOdValue = match[2]
+  odBubbleValue(value)
+}
+
 function odReset(timestamp) {
   if (timestamp === null) return '重置时间未知'
   const d = new Date(timestamp)
@@ -95,6 +137,7 @@ function odCard(data, model, details) {
 
 function odRender() {
   if (!odSummary) return
+  for (const node of document.querySelectorAll('[data-dshwv-od-value]')) odBubbleValue(node)
   const model = apiModels.find(m => m.openDesign)
   for (const old of document.querySelectorAll('.dshwv-od-card')) {
     old.replaceWith(odCard(odSummary, model, !!old.closest('.dshwv-usage-card')))

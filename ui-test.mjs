@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 if (!process.env.TEST_MODULES) throw Error('Set TEST_MODULES to the installed profile node_modules directory')
 const modules = resolve(process.env.TEST_MODULES)
-const assets = join(modules, 'dsh-whale-widget/assets')
+const assets = join(process.env.TEST_WIDGET || join(modules, 'dsh-whale-widget'), 'assets')
 const widget = readFileSync(join(assets, 'whale-widget.js'), 'utf8')
 const { chromium } = await import(pathToFileURL(join(modules, 'playwright-core/index.mjs')))
 const browser = await chromium.launch({
@@ -20,6 +20,7 @@ try {
   const errors = [], calls = []
   page.on('pageerror', e => errors.push(String(e)))
   let quota = { status: 'setup', windows: [], wallet: null }
+  let saved = null
   await page.route('**/*', async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -28,6 +29,8 @@ try {
       body: '<meta charset="utf-8"><body><div id="root"><textarea></textarea></div><script src="/dsh-whale/widget.js"></script></body>',
     })
     if (path.endsWith('widget.js')) return route.fulfill({ contentType: 'application/javascript', body: widget })
+    if (path.endsWith('/size.json')) return route.fulfill({ json: { ok: true, scale: 1.5, bubbleOn: true, sound: false } })
+    if (path.endsWith('/bubble.json')) return route.fulfill({ json: { ok: true, config: saved } })
     if (path.endsWith('.png')) return route.fulfill({ path: join(assets, 'DSniang1.png'), contentType: 'image/png' })
     if (path.endsWith('open-design.json')) {
       assert.equal(request.method(), 'POST')
@@ -70,8 +73,32 @@ try {
   await page.locator('.dshwv-usage-sub').getByText('刷新', { exact: true }).click()
   await card.getByText('$0.00').waitFor()
   assert.deepEqual(calls, ['login', 'refresh'])
+  const bubble = page.locator('.dshwv-root .dshwv-pop-open .dshwv-text')
+  async function showBubble() {
+    await page.reload()
+    await page.waitForFunction(() => document.querySelector('.dshwv-img')?.naturalWidth > 0)
+    const box = await page.locator('.dshwv-img').first().boundingBox()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await bubble.waitFor()
+  }
+  await showBubble()
+  const rows = bubble.locator(':scope > .dshwv-trow')
+  await bubble.getByText('69.5%', { exact: true }).waitFor()
+  assert.deepEqual(await rows.allTextContents(), ['5 小时剩余额度69.5%', '每周剩余额度8%', '独立钱包余额$0.00'])
+  assert.ok(await rows.evaluateAll(items => items.every(r => r.scrollWidth <= r.clientWidth + 1)))
+  if (process.env.BUBBLE_PREVIEW) {
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.dshwv-pop-open .dshwv-text')).opacity === '1')
+    await page.locator('.dshwv-root').first().screenshot({ path: process.env.BUBBLE_PREVIEW, animations: 'disabled' })
+  }
+  quota = { status: 'ready', windows: [{ key: 'weekly', usedPct: 0 }], wallet: '$1.0000' }
+  await showBubble()
+  await bubble.getByText('100%', { exact: true }).waitFor()
+  assert.deepEqual(await rows.allTextContents(), ['5 小时剩余额度—', '每周剩余额度100%', '独立钱包余额$1.00'])
+  saved = { v: 1, items: [{ kind: 'custom', modules: [{ type: 'text', text: 'My bubble' }] }], lib: [] }
+  await showBubble()
+  await bubble.getByText('My bubble', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('PASS: menu, login, windows, layout, settings, refresh and zero balance')
+  console.log('PASS: menu, login, quota, settings, refresh, first bubble, missing data, zero wallet and saved bubbles')
 } finally {
   await browser.close()
 }
